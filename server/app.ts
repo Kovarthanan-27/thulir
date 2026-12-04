@@ -11,14 +11,25 @@ import sessionRoutes from './routes/sessions.js';
 
 const app = new Hono().basePath('/api');
 
-app.get('/health', (c) =>
-  c.json({
+app.get('/health', async (c) => {
+  const base = {
     ok: true,
     service: 'thulir',
     timestamp: Date.now(),
     dbConfigured: Boolean(process.env.DATABASE_URL?.trim()),
-  }),
-);
+  };
+  if (c.req.query('db') !== '1') {
+    return c.json(base);
+  }
+  try {
+    await ensureSchema();
+    return c.json({ ...base, dbOk: true });
+  } catch (err) {
+    const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : 'DB_ERROR';
+    const msg = err instanceof Error ? err.message.replace(/libsql:\/\/[^\s]+/gi, '[db-url]') : 'Database init failed';
+    return c.json({ ...base, ok: false, dbOk: false, code, error: msg.slice(0, 220) }, 500);
+  }
+});
 
 app.use('*', async (c, next) => {
   if (c.req.path !== '/api/auth/config') {

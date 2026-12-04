@@ -301,6 +301,19 @@ describe('Thulir Shared Books, Question Sets & Multi-Teacher API', () => {
       });
       expect(okReg.status).toBe(201);
 
+      // Login also requires the invite code when TEACHER_ACCESS_CODE is configured
+      const badLogin = await apiJson('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'dad@school.org', password: 'password123', accessCode: '' },
+      });
+      expect(badLogin.status).toBe(403);
+
+      const okLogin = await apiJson('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'dad@school.org', password: 'password123', accessCode: 'THULIR-2026' },
+      });
+      expect(okLogin.status).toBe(200);
+
       // Persistent daily AI quota counter check
       const qKey = `test:quota:${Date.now()}`;
       expect((await consumeDailyQuota(qKey, 2)).allowed).toBe(true);

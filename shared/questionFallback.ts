@@ -137,17 +137,15 @@ function buildCandidatesForPage(
     items.push({
       page: chunk.page,
       kind: 'textbook_q',
-      recallPrompt: `From page ${chunk.page} ("${topic}"): ${qText}`,
-      reflectPrompt: context
-        ? `Based on what happens on page ${chunk.page}, explain why this moment matters to the story or lesson in 2–3 spoken sentences.`
-        : `Speak for 2–3 sentences explaining the reason or lesson behind this detail on page ${chunk.page}.`,
+      recallPrompt: `On page ${chunk.page} ("${topic}"): ${qText}`,
+      reflectPrompt: '',
       keyPoints: [
-        `Page ${chunk.page} question: ${qText}`,
-        ...(context ? [`[p.${chunk.page}] ${compactPhrase(context, 105)}`] : []),
-      ],
+        `[p.${chunk.page}] ${compactPhrase(qText, 58)}`,
+        ...(context ? [`[p.${chunk.page}] ${compactPhrase(context, 58)}`] : []),
+      ].slice(0, 3),
       modelAnswer: context
         ? `On page ${chunk.page} of ${topic}: ${context}`
-        : `Answer this question using specific events and details from page ${chunk.page} of ${topic}.`,
+        : `Answer using details from page ${chunk.page} of ${topic}.`,
       difficulty: 1,
       score: 10 + hintScore(qText, hintWords),
     });
@@ -167,13 +165,13 @@ function buildCandidatesForPage(
     items.push({
       page: chunk.page,
       kind: 'dialogue',
-      recallPrompt: `On page ${chunk.page} of "${topic}", who expresses "${quote}", and what is happening in that scene?`,
-      reflectPrompt: actor
-        ? `What does this line tell us about ${actor}'s feelings or intention on page ${chunk.page}?`
-        : `What mood or turning point does this line create on page ${chunk.page}?`,
+      recallPrompt: actor
+        ? `On page ${chunk.page} of "${topic}", why does ${actor} say "${quote}" and what happens next?`
+        : `On page ${chunk.page} of "${topic}", who expresses "${quote}" and why?`,
+      reflectPrompt: '',
       keyPoints: [
-        `[p.${chunk.page}] Quote: "${quote}"`,
-        `[p.${chunk.page}] Context: ${compactPhrase(matchingSentence, 105)}`,
+        `[p.${chunk.page}] "${compactPhrase(quote, 52)}"`,
+        `[p.${chunk.page}] ${compactPhrase(matchingSentence, 58)}`,
       ],
       modelAnswer: `On page ${chunk.page}: ${matchingSentence}`,
       difficulty: 2,
@@ -186,13 +184,13 @@ function buildCandidatesForPage(
   for (const m of chunk.text.matchAll(glossRegex)) {
     const word = m[1].trim();
     const pos = m[2].trim();
-    const meaning = compactPhrase(m[3].trim(), 95);
+    const meaning = compactPhrase(m[3].trim(), 62);
     items.push({
       page: chunk.page,
       kind: 'glossary',
-      recallPrompt: `On page ${chunk.page} of "${topic}", what is the meaning of "${word}" (${pos}.)?`,
-      reflectPrompt: `Speak one original English sentence using "${word}" and connect it to "${topic}".`,
-      keyPoints: [`[p.${chunk.page}] "${word}" (${pos}.): ${meaning}`, 'Clear original example sentence'],
+      recallPrompt: `On page ${chunk.page} of "${topic}", what does "${word}" (${pos}.) mean, and how can you use it in a sentence?`,
+      reflectPrompt: '',
+      keyPoints: [`[p.${chunk.page}] ${word} (${pos}.): ${meaning}`, 'Use word in a clear sentence'],
       modelAnswer: `On page ${chunk.page}, "${word}" (${pos}.) means ${meaning}.`,
       difficulty: 1,
       score: 7 + hintScore(`${word} ${meaning}`, hintWords),
@@ -202,20 +200,17 @@ function buildCandidatesForPage(
   // 4. Character / action narrative facts from this exact page
   for (const s of sentences.slice(0, 8)) {
     const actor = findActorOrFocus(s);
-    const clue = compactPhrase(s, 72);
+    const clue = compactPhrase(s, 64);
     const recallPrompt = actor
-      ? `On page ${chunk.page} of "${topic}", what specific action, detail, or situation involves ${actor} ("${clue}")?`
-      : `On page ${chunk.page} of "${topic}", recall what is described here: "${clue}".`;
-    const reflectPrompt = actor
-      ? `Why does ${actor} behave or respond this way on page ${chunk.page}, and how does it move the lesson forward?`
-      : `Explain in your own words why this detail on page ${chunk.page} is significant to "${topic}".`;
+      ? `On page ${chunk.page} of "${topic}", explain ${actor}'s action or reaction: "${clue}"`
+      : `On page ${chunk.page} of "${topic}", explain what happens here: "${clue}"`;
 
     items.push({
       page: chunk.page,
       kind: 'narrative',
       recallPrompt,
-      reflectPrompt,
-      keyPoints: [`[p.${chunk.page}] ${compactPhrase(s, 115)}`, 'Clear spoken explanation in 2–3 English sentences'],
+      reflectPrompt: '',
+      keyPoints: [`[p.${chunk.page}] ${compactPhrase(s, 62)}`, 'Speak clearly in 2–3 sentences'],
       modelAnswer: `On page ${chunk.page}: ${s}`,
       difficulty: actor ? 2 : 1,
       score: (actor ? 8 : 5) + hintScore(s, hintWords),
@@ -279,12 +274,12 @@ export function buildPassageSpecificQuestions(input: PassageQuestionInput): Pass
   // Minimal clean fallback only when zero source text pages exist
   const topic = shortTopicName(input.topicTitle) || input.topicTitle;
   const focus = input.teacherHint.trim() ? ` Focus on ${input.teacherHint.trim()}.` : '';
-  const pageNote = input.pageRange?.trim() ? ` (pages ${input.pageRange.trim()})` : '';
+  const pageNote = input.pageRange?.trim() ? ` (p.${input.pageRange.trim()})` : '';
   return [
     {
-      recallPrompt: `In "${topic}"${pageNote}, name the central character, setting, or key event studied today.`,
-      reflectPrompt: `Retell that event in 2–3 clear English sentences and share what it teaches us.${focus}`,
-      keyPoints: [`Character or key event in ${topic}`, 'Clear 2–3 sentence English explanation'],
+      recallPrompt: `In "${topic}"${pageNote}, describe the key character or event studied today in 2–3 English sentences.${focus}`,
+      reflectPrompt: '',
+      keyPoints: [`Key event in ${topic}`, 'Supporting detail', 'Clear English phrasing'],
       modelAnswer: `${topic} highlights key characters and events from Class 10 English; explain clearly with one supporting detail.`,
       difficulty: 1 as const,
     },

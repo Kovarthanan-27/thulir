@@ -394,14 +394,10 @@ function StudentStageTurn({
       </div>
 
       <section className="chalkboard" aria-label="Oral Question">
-        <p className="chalk-hint">Class listens & thinks silently while {student.name} answers aloud.</p>
+        <p className="chalk-hint">Class listens while {student.name} answers aloud.</p>
         <div className="chalk-block">
-          <span className="chalk-tag recall">1. RECALL</span>
+          <span className="chalk-tag recall">ORAL QUESTION</span>
           <p className="chalk-text">{question.recallPrompt}</p>
-        </div>
-        <div className="chalk-block">
-          <span className="chalk-tag reflect">2. REFLECT</span>
-          <p className="chalk-text">{question.reflectPrompt}</p>
         </div>
       </section>
 

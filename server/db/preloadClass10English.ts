@@ -79,7 +79,7 @@ export async function ensurePreloadedCurriculumBooks(db: LibSQLDatabase<typeof s
 
     if (Number(pageCountRow?.count ?? 0) !== CLASS_10_ENGLISH_PAGES.length) {
       await db.delete(bookPages).where(eq(bookPages.bookId, CLASS_10_ENGLISH_BOOK_ID));
-      const chunkSize = 56;
+      const chunkSize = 20;
       for (let i = 0; i < CLASS_10_ENGLISH_PAGES.length; i += chunkSize) {
         const chunk = CLASS_10_ENGLISH_PAGES.slice(i, i + chunkSize);
         await db.insert(bookPages).values(

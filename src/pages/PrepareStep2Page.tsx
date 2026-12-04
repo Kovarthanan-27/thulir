@@ -35,15 +35,15 @@ export default function PrepareStep2Page({
 
   async function handleGenerate() {
     if (!set) return;
-    setBusy('Generating Recall + Reflect questions…');
+    setBusy('Generating page-specific questions…');
     setError(null);
     setNotice(null);
     try {
       const res = await generateQuestions(bundle.classroom.id, set.id, { count: 3, teacherHint });
       const msg =
         res.source === 'heuristic' || res.source === 'demo-passage'
-          ? `Generated ${res.questions.length} page-grounded drafts directly from textbook text (${set.pageRange ? `p.${set.pageRange}` : 'lesson'}). Review & approve below.`
-          : `Generated ${res.questions.length} AI drafts (${res.source}) from ${set.pageRange ? `p.${set.pageRange}` : 'lesson'}. Review & approve below.`;
+          ? `Generated ${res.questions.length} drafts from textbook pages (${set.pageRange ? `p.${set.pageRange}` : 'lesson'}). Approve below.`
+          : `Generated ${res.questions.length} AI drafts (${res.source}) from ${set.pageRange ? `p.${set.pageRange}` : 'lesson'}. Approve below.`;
       setNotice(msg);
       onChanged();
     } catch (err) {
@@ -60,12 +60,12 @@ export default function PrepareStep2Page({
       <div className="row-between">
         <div>
           <Link to={`/class/${bundle.classroom.id}/prepare`} className="crumb-link">
-            <ArrowLeft size={14} /> Step 1: Change topic
+            <ArrowLeft size={14} /> Step 1: Change unit / pages
           </Link>
           <h2>{set.title}</h2>
           <p className="muted small">
             Step 2 of 2 · {set.planDate}
-            {set.pageRange ? ` · Book pages ${set.pageRange}` : ''} · {approvedCount} approved
+            {set.pageRange ? ` · p.${set.pageRange}` : ''} · {approvedCount} approved
           </p>
         </div>
       </div>
@@ -76,7 +76,7 @@ export default function PrepareStep2Page({
             type="text"
             value={teacherHint}
             onChange={(e) => setTeacherHint(e.target.value)}
-            placeholder="Focus e.g. seagull & mother (p.4), glossary words, poem theme"
+            placeholder="Focus e.g. seagull & mother (p.4), glossary words"
           />
           <button type="button" className="primary" onClick={handleGenerate} disabled={!!busy}>
             <Sparkles size={15} /> Generate
@@ -105,7 +105,7 @@ export default function PrepareStep2Page({
 
       {setQuestions.length === 0 ? (
         <EmptyState title="No questions in this set yet">
-          Tap <strong>Generate</strong> to create Recall + Reflect questions from your topic/book pages, or write your own.
+          Tap <strong>Generate</strong> to create questions from your textbook pages, or write your own.
         </EmptyState>
       ) : (
         <ul className="q-list">
@@ -137,21 +137,20 @@ function WriteQuestionForm({
   onCreated: () => void;
   onCancel: () => void;
 }) {
-  const [recallPrompt, setRecallPrompt] = useState('');
-  const [reflectPrompt, setReflectPrompt] = useState('');
+  const [questionText, setQuestionText] = useState('');
   const [pointsText, setPointsText] = useState('');
   const [modelAnswer, setModelAnswer] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!recallPrompt.trim()) return;
+    if (!questionText.trim()) return;
     setBusy(true);
     try {
       await createQuestion(classId, setId, {
-        recallPrompt,
-        reflectPrompt: reflectPrompt.trim() || 'Explain why this matters in your own words with one example.',
-        keyPoints: pointsText.split('\n').map((l) => l.trim()).filter(Boolean),
+        recallPrompt: questionText.trim(),
+        reflectPrompt: '',
+        keyPoints: pointsText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3),
         modelAnswer,
         difficulty: 2,
         approved: true,
@@ -166,25 +165,27 @@ function WriteQuestionForm({
     <form onSubmit={submit} className="subcard stack-sm">
       <h3>Write Question</h3>
       <label>
-        1. Recall (core fact)
-        <textarea rows={2} value={recallPrompt} onChange={(e) => setRecallPrompt(e.target.value)} required />
-      </label>
-      <label>
-        2. Reflect (own-words explanation)
-        <textarea rows={2} value={reflectPrompt} onChange={(e) => setReflectPrompt(e.target.value)} />
+        Oral Question
+        <textarea
+          rows={2}
+          value={questionText}
+          onChange={(e) => setQuestionText(e.target.value)}
+          placeholder="Ask a specific textbook question for students to speak about..."
+          required
+        />
       </label>
       <div className="grid-2">
         <label>
-          Key points (one per line)
-          <textarea rows={2} value={pointsText} onChange={(e) => setPointsText(e.target.value)} />
+          Key points (up to 3 short bullets)
+          <textarea rows={2} value={pointsText} onChange={(e) => setPointsText(e.target.value)} placeholder="Point 1&#10;Point 2" />
         </label>
         <label>
-          Class recap answer
+          Class recap answer (optional)
           <textarea rows={2} value={modelAnswer} onChange={(e) => setModelAnswer(e.target.value)} />
         </label>
       </div>
       <div className="row-actions">
-        <button type="submit" className="primary" disabled={busy || !recallPrompt.trim()}>Save & approve</button>
+        <button type="submit" className="primary" disabled={busy || !questionText.trim()}>Save & approve</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -193,8 +194,7 @@ function WriteQuestionForm({
 
 function QuestionCard({ classId, q, onChanged }: { classId: string; q: Question; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
-  const [recallPrompt, setRecallPrompt] = useState(q.recallPrompt);
-  const [reflectPrompt, setReflectPrompt] = useState(q.reflectPrompt);
+  const [questionText, setQuestionText] = useState(q.recallPrompt);
   const [pointsText, setPointsText] = useState(q.keyPoints.join('\n'));
   const [modelAnswer, setModelAnswer] = useState(q.modelAnswer);
   const [busy, setBusy] = useState(false);
@@ -203,9 +203,9 @@ function QuestionCard({ classId, q, onChanged }: { classId: string; q: Question;
     setBusy(true);
     try {
       await updateQuestion(classId, q.id, {
-        recallPrompt,
-        reflectPrompt,
-        keyPoints: pointsText.split('\n').map((s) => s.trim()).filter(Boolean),
+        recallPrompt: questionText.trim(),
+        reflectPrompt: '',
+        keyPoints: pointsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 3),
         modelAnswer,
         approved: approve ?? q.approved,
       });
@@ -229,9 +229,8 @@ function QuestionCard({ classId, q, onChanged }: { classId: string; q: Question;
   if (editing) {
     return (
       <li className="q-card stack-sm">
-        <label>Recall<textarea rows={2} value={recallPrompt} onChange={(e) => setRecallPrompt(e.target.value)} /></label>
-        <label>Reflect<textarea rows={2} value={reflectPrompt} onChange={(e) => setReflectPrompt(e.target.value)} /></label>
-        <label>Key points<textarea rows={2} value={pointsText} onChange={(e) => setPointsText(e.target.value)} /></label>
+        <label>Question<textarea rows={2} value={questionText} onChange={(e) => setQuestionText(e.target.value)} /></label>
+        <label>Key points (max 3)<textarea rows={2} value={pointsText} onChange={(e) => setPointsText(e.target.value)} /></label>
         <label>Class recap<textarea rows={2} value={modelAnswer} onChange={(e) => setModelAnswer(e.target.value)} /></label>
         <div className="row-actions">
           <button type="button" className="primary" onClick={() => void save(true)} disabled={busy}>Save & approve</button>
@@ -244,14 +243,13 @@ function QuestionCard({ classId, q, onChanged }: { classId: string; q: Question;
   return (
     <li className={`q-card ${q.approved ? 'approved' : ''}`}>
       <div className="row-actions">
-        <span className={q.approved ? 'badge ok' : 'badge warn'}>{q.approved ? 'Approved' : 'Verify AI draft'}</span>
+        <span className={q.approved ? 'badge ok' : 'badge warn'}>{q.approved ? 'Approved' : 'Verify draft'}</span>
         <span className="badge subtle">{q.origin === 'ai' ? 'AI' : 'Teacher'}</span>
       </div>
-      <p className="small"><strong>Recall:</strong> {q.recallPrompt}</p>
-      <p className="small"><strong>Reflect:</strong> {q.reflectPrompt}</p>
+      <p className="q-prompt-main">{q.recallPrompt}</p>
       {q.keyPoints.length > 0 && (
-        <ul className="kp-list">
-          {q.keyPoints.map((kp, i) => <li key={i}>{kp}</li>)}
+        <ul className="kp-list kp-compact">
+          {q.keyPoints.slice(0, 3).map((kp, i) => <li key={i}>{kp}</li>)}
         </ul>
       )}
       <div className="row-actions">

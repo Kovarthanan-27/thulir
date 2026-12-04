@@ -227,22 +227,18 @@ export async function generateRecallReflectQuestions(
   const system = `You are a master ${input.subject} educator designing 60-second spoken English classroom revision questions for ${input.className}.
 You MUST ground EVERY question strictly in the specific events, characters, dialogue quotes, poetic stanzas, vocabulary/glossary, or grammar rules appearing on the supplied textbook pages.
 
-STRICT ANTI-GENERIC RULES (CRITICAL):
-- NEVER ask vague summary or meta questions like "What is the importance of pages 4-7?", "Explain what you learned today", or "What are the main elements of this chapter?".
-- ALWAYS cite concrete details present on those exact pages (e.g., character names and roles on a specific page, spoken lines, turning-point actions, stanza imagery, or specific glossary words).
-- If multiple pages are provided, spread questions across those pages and reference the printed page number like "On page 4..." in "recallPrompt" and "[p.4]" in "keyPoints".
-
-Uniform two-part oral format:
-1. "recallPrompt": Specific text-anchored factual question checking close reading of these exact pages.
-2. "reflectPrompt": Spoken reflection asking why a character acted that way, what lesson it teaches, or how to apply it in 2–3 clear English sentences.
+STRICT RULES:
+- NEVER ask vague summary or meta questions like "What is the importance of pages 4-7?" or "Summarize what you learned today."
+- Generate ONE crisp, self-contained spoken question per item ("recallPrompt") referencing exact printed pages, characters, quotes, or glossary terms (leave "reflectPrompt" empty "").
+- "keyPoints": provide 2–3 ultra-short, concise bullet phrases (max 8–10 words / under 65 characters each), NOT full sentences.
 Return valid JSON:
 {
   "questions": [
     {
-      "recallPrompt": "...",
-      "reflectPrompt": "...",
-      "keyPoints": ["[p.4] concrete textbook fact 1", "[p.4] fact 2", "reflection point"],
-      "modelAnswer": "2-4 crisp spoken English sentences quoting or closely referencing the supplied textbook pages.",
+      "recallPrompt": "One crisp text-anchored spoken question (e.g. On page 4, why did the mother seagull halt near the ledge with a fish, and how did the young bird react?)",
+      "reflectPrompt": "",
+      "keyPoints": ["[p.4] Halted near ledge with fish", "[p.4] Hunger made seagull dive", "Wings opened naturally in air"],
+      "modelAnswer": "2 crisp spoken English sentences referencing the textbook page.",
       "difficulty": 1
     }
   ]
@@ -259,17 +255,22 @@ ${cleanedBookExcerpt || '(No textbook passage attached — ask concrete characte
 Already have (do not repeat):
 ${input.alreadyHave.slice(0, 15).map((q) => `- ${q}`).join('\n') || '(none)'}
 
-Generate ${count} page-specific, non-generic Recall + Reflect questions strictly from the textbook pages above.`;
+Generate ${count} page-specific, single concise spoken questions with 3 short key points from the pages above.`;
 
   const aiResult = await runStructuredPrompt<{ questions?: GeneratedQuestionDraft[] }>(system, prompt, input.teacherId);
   if (aiResult?.data?.questions?.length) {
     const clean = aiResult.data.questions
-      .filter((q) => q.recallPrompt?.trim() && q.reflectPrompt?.trim())
+      .filter((q) => q.recallPrompt?.trim())
       .slice(0, count)
       .map((q) => ({
         recallPrompt: q.recallPrompt.trim(),
-        reflectPrompt: q.reflectPrompt.trim(),
-        keyPoints: Array.isArray(q.keyPoints) ? q.keyPoints.map(String).filter(Boolean).slice(0, 5) : [],
+        reflectPrompt: '',
+        keyPoints: Array.isArray(q.keyPoints)
+          ? q.keyPoints
+              .map((kp) => String(kp).trim().slice(0, 72))
+              .filter(Boolean)
+              .slice(0, 3)
+          : [],
         modelAnswer: String(q.modelAnswer ?? '').trim(),
         difficulty: ([1, 2, 3].includes(Number(q.difficulty)) ? Number(q.difficulty) : 2) as 1 | 2 | 3,
       }));

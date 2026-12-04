@@ -3,12 +3,16 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from './schema.js';
 import { ensurePreloadedCurriculumBooks } from './preloadClass10English.js';
 
+function stripQuotes(v: string | undefined): string {
+  return (v ?? '').trim().replace(/^['"]+|['"]+$/g, '').trim();
+}
+
 function resolveDbConfig(): { url: string; authToken?: string } {
-  const envUrl = process.env.DATABASE_URL?.trim();
+  const envUrl = stripQuotes(process.env.DATABASE_URL);
   if (envUrl) {
     return {
       url: envUrl,
-      authToken: process.env.DATABASE_AUTH_TOKEN?.trim() || undefined,
+      authToken: stripQuotes(process.env.DATABASE_AUTH_TOKEN) || undefined,
     };
   }
   const fallbackPath = process.env.VERCEL ? 'file:/tmp/thulir.db' : 'file:./local.db';
@@ -24,7 +28,6 @@ export const libsql: Client = libsqlMod.createClient(config);
 export const db: LibSQLDatabase<typeof schema> = drizzleMod.drizzle(libsql, { schema });
 
 const BOOTSTRAP_STATEMENTS = [
-  'PRAGMA foreign_keys = ON',
   `CREATE TABLE IF NOT EXISTS teachers (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
@@ -174,7 +177,13 @@ export async function ensureSchema(): Promise<void> {
         // Tables or new usage_counters column/table not yet present; run bootstrap below.
       }
 
-      await libsql.batch(BOOTSTRAP_STATEMENTS, 'write');
+      try {
+        await libsql.batch(BOOTSTRAP_STATEMENTS, 'deferred');
+      } catch {
+        for (const sql of BOOTSTRAP_STATEMENTS) {
+          await libsql.execute(sql);
+        }
+      }
       for (const sql of SAFE_MIGRATIONS) {
         try {
           await libsql.execute(sql);

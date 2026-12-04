@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Sparkles, ShieldCheck, Mic, WifiOff } from 'lucide-react';
+import { Mic, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
 import { getAuthConfig, loginTeacher, registerTeacher, setDemoMode } from '../lib/api';
 import { ThulirLogo } from '../components/Logo';
 import { ErrorNote } from '../components/Ui';
 import type { Teacher } from '@shared/types';
 
+type AuthTab = 'about' | 'demo' | 'in' | 'up';
+
 export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, demo: boolean) => void }) {
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [tab, setTab] = useState<AuthTab>('about');
   const [name, setName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,15 +24,17 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
       .catch(() => undefined);
   }, []);
 
+  const isSignUp = tab === 'up';
+  const desktopFormMode = isSignUp ? 'up' : 'in';
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const teacher =
-        mode === 'up'
-          ? await registerTeacher({ name, schoolName, email, password, accessCode })
-          : await loginTeacher(email, password);
+      const teacher = isSignUp
+        ? await registerTeacher({ name, schoolName, email, password, accessCode })
+        : await loginTeacher(email, password, accessCode);
       onSuccess(teacher, false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -44,8 +48,14 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
     window.location.reload();
   }
 
+  function switchTab(next: AuthTab) {
+    setTab(next);
+    setError(null);
+  }
+
   return (
     <main className="auth-shell">
+      {/* Desktop Hero + About Panel */}
       <section className="auth-hero">
         <div className="auth-hero-inner">
           <ThulirLogo size={42} light />
@@ -58,7 +68,7 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
           <ul className="hero-highlights">
             <li>
               <Mic size={18} />
-              <span>Uniform Recall + Reflect oral prompts with live speech-to-text & manual fallback</span>
+              <span>Focused Class 10 English oral prompts with live speech-to-text & manual fallback</span>
             </li>
             <li>
               <WifiOff size={18} />
@@ -66,7 +76,7 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
             </li>
             <li>
               <ShieldCheck size={18} />
-              <span>Privacy-safe for minors: zero raw audio stored on any server</span>
+              <span>Privacy-safe for students: zero raw audio stored on any server</span>
             </li>
           </ul>
 
@@ -79,35 +89,137 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
         </div>
       </section>
 
+      {/* Mobile Compact Header + 4 Tabs: About | Free Demo | Login | Sign Up */}
+      <section className="auth-mobile-top">
+        <ThulirLogo size={32} light />
+        <nav className="mobile-auth-tabs" aria-label="Welcome navigation">
+          <button type="button" className={tab === 'about' ? 'active' : ''} onClick={() => switchTab('about')}>
+            About
+          </button>
+          <button type="button" className={tab === 'demo' ? 'active' : ''} onClick={() => switchTab('demo')}>
+            Free Demo
+          </button>
+          <button type="button" className={tab === 'in' ? 'active' : ''} onClick={() => switchTab('in')}>
+            Login
+          </button>
+          <button type="button" className={tab === 'up' ? 'active' : ''} onClick={() => switchTab('up')}>
+            Sign Up
+          </button>
+        </nav>
+      </section>
+
       <section className="auth-panel">
-        <form className="auth-card" onSubmit={submit}>
+        {/* Mobile About View */}
+        {tab === 'about' && (
+          <div className="auth-card mobile-only-card">
+            <span className="eyebrow">Speak–Listen Oral Revision</span>
+            <h2>Five minutes at the end of class. Every voice heard.</h2>
+            <p className="muted small">
+              Built for school classrooms using only the teacher’s phone. Pre-loaded with the{' '}
+              <strong>Class 10 English</strong> textbook—prepare concise oral questions and track each student’s subject knowledge & spoken fluency.
+            </p>
+            <ul className="about-list">
+              <li>
+                <Mic size={16} />
+                <span>Single crisp question per student with live voice transcription</span>
+              </li>
+              <li>
+                <WifiOff size={16} />
+                <span>Offline-ready sessions & fair student rotation</span>
+              </li>
+              <li>
+                <ShieldCheck size={16} />
+                <span>Zero raw audio uploaded; separate Knowledge & Communication scores</span>
+              </li>
+            </ul>
+            <div className="stack-sm">
+              <button type="button" className="primary big" onClick={() => switchTab('in')}>
+                Teacher Login / Sign Up
+              </button>
+              <button type="button" className="big-secondary" onClick={() => switchTab('demo')}>
+                <Sparkles size={16} /> Explore Free Demo
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Free Demo View */}
+        {tab === 'demo' && (
+          <div className="auth-card mobile-only-card">
+            <span className="eyebrow">No Account Needed</span>
+            <h2>Try Class 10 English Live Demo</h2>
+            <p className="muted small">
+              Explore a ready classroom with 12 students, Units 1–7 lessons, prepared oral questions, live mic practice, and student report profiles—saved locally in your browser.
+            </p>
+            <button type="button" className="demo-btn" onClick={enterDemo}>
+              <Sparkles size={18} /> Launch Instant Demo Classroom
+            </button>
+            <p className="muted small center">
+              Already have a teacher account?{' '}
+              <button type="button" className="link-btn" onClick={() => switchTab('in')}>
+                Sign In
+              </button>
+            </p>
+          </div>
+        )}
+
+        {/* Login / Sign Up Form (shown for Login/SignUp on mobile, always shown on desktop) */}
+        <form
+          className={`auth-card ${tab === 'about' || tab === 'demo' ? 'desktop-only-form' : ''}`}
+          onSubmit={submit}
+        >
           <div className="auth-tabs">
-            <button type="button" className={mode === 'in' ? 'active' : ''} onClick={() => { setMode('in'); setError(null); }}>
+            <button
+              type="button"
+              className={desktopFormMode === 'in' ? 'active' : ''}
+              onClick={() => switchTab('in')}
+            >
               Teacher Sign In
             </button>
-            <button type="button" className={mode === 'up' ? 'active' : ''} onClick={() => { setMode('up'); setError(null); }}>
+            <button
+              type="button"
+              className={desktopFormMode === 'up' ? 'active' : ''}
+              onClick={() => switchTab('up')}
+            >
               Create Account
             </button>
           </div>
 
-          <h2>{mode === 'in' ? 'Welcome back, Teacher' : 'Set up your teacher workspace'}</h2>
+          <h2>{isSignUp ? 'Set up your teacher workspace' : 'Welcome back, Teacher'}</h2>
 
-          {mode === 'up' && (
+          {isSignUp && (
             <>
               <label>
                 Full name
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ms. Priya Nair" required autoComplete="name" />
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Ms. Priya Nair"
+                  required
+                  autoComplete="name"
+                />
               </label>
               <label>
                 School name (optional)
-                <input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Government High School" />
+                <input
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder="e.g. Government High School"
+                />
               </label>
             </>
           )}
 
           <label>
             Email address
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teacher@school.org" required autoComplete="email" />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="teacher@school.org"
+              required
+              autoComplete="email"
+            />
           </label>
 
           <label>
@@ -119,18 +231,18 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
               placeholder="At least 6 characters"
               required
               minLength={6}
-              autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
             />
           </label>
 
-          {mode === 'up' && accessCodeRequired && (
+          {accessCodeRequired && (
             <label>
               School Invite Code
               <input
                 type="password"
                 value={accessCode}
                 onChange={(e) => setAccessCode(e.target.value)}
-                placeholder="Enter invite code from administrator"
+                placeholder="Enter invite code"
                 required
               />
             </label>
@@ -139,15 +251,8 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
           <ErrorNote message={error} />
 
           <button type="submit" className="primary big" disabled={busy}>
-            {busy ? 'Please wait…' : mode === 'in' ? 'Sign In' : 'Create Teacher Account'}
+            {busy ? 'Please wait…' : isSignUp ? 'Create Teacher Account' : 'Sign In'}
           </button>
-
-          <p className="muted small center">
-            Want to preview first?{' '}
-            <button type="button" className="link-btn" onClick={enterDemo}>
-              Open Instant Demo
-            </button>
-          </p>
         </form>
       </section>
     </main>

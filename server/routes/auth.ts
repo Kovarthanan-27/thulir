@@ -92,7 +92,8 @@ authRoutes.post('/login', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const email = asString(body.email, 'Email', 160).toLowerCase();
   const password = asString(body.password, 'Password', 120);
-  assertAuthorizedTeacherAccess(email, '', 'login');
+  const accessCode = asOptionalString(body.accessCode, 80);
+  assertAuthorizedTeacherAccess(email, accessCode, 'login');
 
   const [teacher] = await db.select().from(teachers).where(eq(teachers.email, email)).limit(1);
   if (!teacher || !(await verifyPassword(password, teacher.passwordHash))) {

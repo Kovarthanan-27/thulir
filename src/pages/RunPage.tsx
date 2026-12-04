@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronUp, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { clampSessionSize } from '@shared/rotation';
 import type { ClassBundle, QuestionSet } from '@shared/types';
 import { deleteQuestionSet, updateClassSettings } from '../lib/api';
 import { EmptyState, StudentCountControl } from '../components/Ui';
+
+type SetTab = 'unused' | 'used' | 'all';
 
 export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; onChanged: () => void }) {
   const { classroom, students, questionSets, questions } = bundle;
@@ -14,7 +16,7 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
   const activeStudents = students.filter((s) => s.active);
   const [query, setQuery] = useState('');
   const [dateFilter, setDateFilter] = useState('');
-  const [showUsed, setShowUsed] = useState(true);
+  const [activeTab, setActiveTab] = useState<SetTab>('unused');
   const [selectedSetId, setSelectedSetId] = useState<string | null>(params.get('select'));
   const [studentCount, setStudentCount] = useState<number>(
     activeStudents.length > 0 ? Math.min(clampSessionSize(classroom.sessionSize), activeStudents.length) : 5,
@@ -39,6 +41,8 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
 
   const unusedSets = filtered.filter((s) => s.usedCount === 0);
   const usedSets = filtered.filter((s) => s.usedCount > 0);
+  const visibleSets = activeTab === 'unused' ? unusedSets : activeTab === 'used' ? usedSets : filtered;
+
   const selectedSet = questionSets.find((s) => s.id === selectedSetId) ?? null;
   const selectedApproved = selectedSet ? approvedCounts.get(selectedSet.id) ?? 0 : 0;
 
@@ -72,7 +76,7 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
           </Link>
         }
       >
-        Pick a date and textbook chapter or pages to prepare Recall + Reflect questions first.
+        Pick a unit chapter and pages to prepare concise oral questions first.
       </EmptyState>
     );
   }
@@ -82,13 +86,44 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
       <div className="row-between">
         <div>
           <h2>Run Revision</h2>
-          <p className="muted small">Tap any set to launch. Unused sets appear first.</p>
+          <p className="muted small">Tap any set to pick student count and start.</p>
         </div>
         <Link to={`/class/${classroom.id}/prepare`}>
           <button type="button" className="btn-sm primary">
             <Plus size={14} /> Prepare New
           </button>
         </Link>
+      </div>
+
+      {/* Unused | Used | All segmented tabs */}
+      <div className="seg-tabs" role="tablist" aria-label="Question set status">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'unused'}
+          className={activeTab === 'unused' ? 'active' : ''}
+          onClick={() => setActiveTab('unused')}
+        >
+          Unused ({unusedSets.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'used'}
+          className={activeTab === 'used' ? 'active' : ''}
+          onClick={() => setActiveTab('used')}
+        >
+          Used ({usedSets.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'all'}
+          className={activeTab === 'all' ? 'active' : ''}
+          onClick={() => setActiveTab('all')}
+        >
+          All ({filtered.length})
+        </button>
       </div>
 
       <div className="filter-bar">
@@ -106,52 +141,38 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
         />
       </div>
 
-      <section className="stack-sm">
-        <span className="eyebrow">Unused ({unusedSets.length})</span>
-        {unusedSets.length === 0 ? (
-          <p className="muted small">No unused sets match your filter.</p>
-        ) : (
-          <div className="set-list">
-            {unusedSets.map((s) => (
-              <SetRowCard
-                key={s.id}
-                classId={classroom.id}
-                set={s}
-                approvedCount={approvedCounts.get(s.id) ?? 0}
-                selected={selectedSet?.id === s.id}
-                onSelect={() => setSelectedSetId(s.id)}
-                onDelete={() => void handleDeleteSet(s)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {usedSets.length > 0 && (
-        <section className="stack-sm">
-          <button type="button" className="link-btn row-actions" onClick={() => setShowUsed((v) => !v)}>
-            <span>Used ({usedSets.length})</span>
-            {showUsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          </button>
-          {showUsed && (
-            <div className="set-list">
-              {usedSets.map((s) => (
-                <SetRowCard
-                  key={s.id}
-                  classId={classroom.id}
-                  set={s}
-                  approvedCount={approvedCounts.get(s.id) ?? 0}
-                  selected={selectedSet?.id === s.id}
-                  onSelect={() => setSelectedSetId(s.id)}
-                  onDelete={() => void handleDeleteSet(s)}
-                />
-              ))}
-            </div>
+      {visibleSets.length === 0 ? (
+        <div className="card stack-sm center">
+          <p className="muted small">
+            {activeTab === 'unused'
+              ? 'No unused sets match right now.'
+              : activeTab === 'used'
+                ? 'No used sets yet.'
+                : 'No sets match your filter.'}
+          </p>
+          {activeTab === 'unused' && usedSets.length > 0 && (
+            <button type="button" className="btn-sm" onClick={() => setActiveTab('used')}>
+              View Used Sets ({usedSets.length})
+            </button>
           )}
-        </section>
+        </div>
+      ) : (
+        <div className="set-list">
+          {visibleSets.map((s) => (
+            <SetRowCard
+              key={s.id}
+              classId={classroom.id}
+              set={s}
+              approvedCount={approvedCounts.get(s.id) ?? 0}
+              selected={selectedSet?.id === s.id}
+              onSelect={() => setSelectedSetId(s.id)}
+              onDelete={() => void handleDeleteSet(s)}
+            />
+          ))}
+        </div>
       )}
 
-      {/* Floating Overlay Sheet — never requires scrolling down past long lists */}
+      {/* Floating Overlay Sheet */}
       {selectedSet && (
         <div className="modal-backdrop sheet-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedSetId(null)}>
           <div className="modal-card sheet-card" onClick={(e) => e.stopPropagation()}>
@@ -188,7 +209,6 @@ export default function RunPage({ bundle, onChanged }: { bundle: ClassBundle; on
                     onChange={(n) => void handleCountChange(n)}
                   />
                 </div>
-                <p className="muted small">A 5-student oral revision usually completes under 5 minutes.</p>
                 <button type="button" className="primary big" onClick={startRevision}>
                   <Play size={17} /> Start Revision ({Math.min(studentCount, activeStudents.length)} Student
                   {Math.min(studentCount, activeStudents.length) === 1 ? '' : 's'})

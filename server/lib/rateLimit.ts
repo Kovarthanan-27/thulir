@@ -102,7 +102,7 @@ export function getAuthAccessPolicy() {
 export function assertAuthorizedTeacherAccess(
   email: string,
   suppliedCode: string,
-  mode: 'register' | 'login',
+  _mode: 'register' | 'login',
 ): void {
   const policy = getAuthAccessPolicy();
   if (policy.allowedEmails && policy.allowedEmails.size > 0 && !policy.allowedEmails.has(email.toLowerCase())) {
@@ -110,7 +110,7 @@ export function assertAuthorizedTeacherAccess(
       message: 'This email is not on the authorized teacher list for this deployment.',
     });
   }
-  if (mode === 'register' && policy.accessCodeRequired) {
+  if (policy.accessCodeRequired) {
     if (!suppliedCode.trim() || !constantTimeMatch(suppliedCode.trim(), policy.accessCode)) {
       throw new HTTPException(403, {
         message: 'Invalid or missing school invite code. Ask your administrator for access.',

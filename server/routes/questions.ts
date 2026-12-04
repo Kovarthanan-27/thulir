@@ -122,9 +122,8 @@ questionRoutes.post('/sets/:setId/questions', async (c) => {
   const { set } = await requireOwnedSet(c.req.param('setId'), teacherId);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
-  const recallPrompt = asString(body.recallPrompt, 'Recall question', 500);
-  const reflectPrompt =
-    asOptionalString(body.reflectPrompt, 500) || 'Explain this in your own words with one everyday example.';
+  const recallPrompt = asString(body.recallPrompt, 'Question', 500);
+  const reflectPrompt = asOptionalString(body.reflectPrompt, 500);
   const keyPoints = Array.isArray(body.keyPoints)
     ? body.keyPoints.map(String).map((s) => s.trim()).filter(Boolean).slice(0, 6)
     : [];

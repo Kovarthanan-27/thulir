@@ -134,12 +134,12 @@ export function createDemoSeedBundles(): ClassBundle[] {
     {
       id: 'q-4',
       setId: 'set-3',
-      recallPrompt: 'On page 4 of "His First Flight", why did the mother seagull halt abreast of the ledge with a piece of fish in her beak?',
-      reflectPrompt: 'How did the mother’s wise trick finally overcome the young seagull’s fear of flying? Answer in 2–3 clear English sentences.',
+      recallPrompt: 'On page 4 of "His First Flight", why did the mother seagull halt near the ledge with fish, and how did her trick overcome the young bird’s fear?',
+      reflectPrompt: '',
       keyPoints: [
-        '[p.4] Mother halted just opposite the ledge with fish almost within reach',
-        '[p.4] Maddened by hunger, the young seagull dived at the fish',
-        '[p.4] His wings spread outward and he discovered he could soar',
+        '[p.4] Mother halted with fish in beak',
+        '[p.4] Hunger forced young bird to dive',
+        'Wings opened naturally in mid-air',
       ],
       modelAnswer:
         'On page 4, the mother stopped just out of reach with a piece of fish so hunger forced the young seagull to dive forward. Once he fell into space, his wings spread naturally and he began to fly.',
@@ -151,11 +151,11 @@ export function createDemoSeedBundles(): ClassBundle[] {
     {
       id: 'q-5',
       setId: 'set-3',
-      recallPrompt: 'On page 5, after the young seagull landed on the green sea, what did his family offer him?',
-      reflectPrompt: 'Why do you think his family praised him by offering scraps of dog-fish instead of scolding his earlier fear?',
+      recallPrompt: 'On page 5, after the young seagull landed on the green sea, how did his family praise and reward him?',
+      reflectPrompt: '',
       keyPoints: [
-        '[p.5] He floated on the green sea with his belly touching the water',
-        '[p.5] Family screamed, praised him, and offered scraps of dog-fish',
+        '[p.5] Floated safely on the green sea',
+        '[p.5] Family praised him & offered dog-fish',
       ],
       modelAnswer:
         'On page 5, his family screamed joyfully, praised him, and offered scraps of dog-fish with their beaks as a reward for conquering his fear.',
@@ -167,12 +167,12 @@ export function createDemoSeedBundles(): ClassBundle[] {
     {
       id: 'q-3',
       setId: 'set-2',
-      recallPrompt: 'In the poem "Life" (p.17), what two things does Henry Van Dyke refuse to do regarding the past and the future?',
-      reflectPrompt: 'Explain in your own words how living with an "unreluctant soul" can help a Class 10 student handle exams and challenges.',
+      recallPrompt: 'In "Life" (p.17), what two attitudes toward the past and future does Henry Van Dyke urge students to keep?',
+      reflectPrompt: '',
       keyPoints: [
-        '[p.17] Not mourning for things that disappear in the dim past',
-        '[p.17] Not holding back in fear from what the future veils',
-        'Travels cheerfully through Youth and Age',
+        '[p.17] Do not mourn the dim past',
+        '[p.17] Do not fear the unknown future',
+        'Live cheerfully with an unreluctant soul',
       ],
       modelAnswer:
         'Henry Van Dyke advises us neither to mourn over the dim past nor hold back in fear of an unknown future, but to move forward cheerfully with courage.',
@@ -184,11 +184,11 @@ export function createDemoSeedBundles(): ClassBundle[] {
     {
       id: 'q-1',
       setId: 'set-1',
-      recallPrompt: 'On page 21 of "The Tempest", who were the two main human inhabitants of the island, and whom did Prospero release?',
-      reflectPrompt: 'How did Prospero’s magic books help him protect Miranda and guide the spirits on the island?',
+      recallPrompt: 'On page 21 of "The Tempest", who lived in the rock cave, and how did Prospero help good spirits like Ariel?',
+      reflectPrompt: '',
       keyPoints: [
-        '[p.21] Prospero and his daughter Miranda lived in a rock cave',
-        '[p.21] Released good spirits like Ariel from the witch Sycorax',
+        '[p.21] Prospero & Miranda lived in a rock cave',
+        '[p.21] Freed Ariel & spirits from Sycorax',
       ],
       modelAnswer:
         'Prospero and his daughter Miranda lived on the island in a cave, where Prospero used his magic books to free good spirits like Ariel from Sycorax.',
@@ -200,9 +200,9 @@ export function createDemoSeedBundles(): ClassBundle[] {
     {
       id: 'q-2',
       setId: 'set-1',
-      recallPrompt: 'Why did Ariel torment Caliban according to page 21?',
-      reflectPrompt: 'Do you think Ariel acted rightly in tormenting Caliban? Give one clear reason in spoken English.',
-      keyPoints: ['[p.21] Caliban was the son of Prospero’s old enemy Sycorax', 'Ariel obeyed Prospero'],
+      recallPrompt: 'Why did Ariel torment Caliban on page 21, and was it justified in the story?',
+      reflectPrompt: '',
+      keyPoints: ['[p.21] Caliban was son of enemy Sycorax', 'Ariel obeyed Prospero’s command'],
       modelAnswer:
         'Ariel tormented Caliban because Caliban was the son of Sycorax, who had previously imprisoned the gentle spirits inside large trees.',
       difficulty: 2 as const,

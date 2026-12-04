@@ -123,11 +123,11 @@ export async function getSessionTeacher(): Promise<{ teacher: Teacher | null; de
   }
 }
 
-export async function loginTeacher(email: string, password: string): Promise<Teacher> {
+export async function loginTeacher(email: string, password: string, accessCode?: string): Promise<Teacher> {
   setDemoMode(false);
   const res = await req<{ teacher: Teacher }>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, accessCode }),
   });
   localStorage.setItem('thulir_last_teacher', JSON.stringify(res.teacher));
   return res.teacher;
