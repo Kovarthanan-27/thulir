@@ -1,0 +1,17 @@
+{
+  "name": "Thulir — 5-Minute Oral Revision",
+  "short_name": "Thulir",
+  "description": "Offline-first classroom Speak-Listen assessment for Subject Knowledge and Communication.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef6f4",
+  "theme_color": "#0d4a42",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
