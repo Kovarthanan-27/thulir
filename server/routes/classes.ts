@@ -9,6 +9,7 @@ import { getPreloadedBookIdForClass } from '../../shared/catalog.js';
 import { parseRosterText } from '../../shared/roster.js';
 import type { ConfidenceLevel, QuestionOrigin } from '../../shared/types.js';
 import { asOptionalString, asString, requireOwnedClass } from '../lib/validate.js';
+import { enforceClassLimit } from '../lib/rateLimit.js';
 import { loadBookBundle } from './books.js';
 
 const classRoutes = new Hono<{ Variables: { teacherId: string } }>();
@@ -59,6 +60,8 @@ classRoutes.get('/', async (c) => {
 
 classRoutes.post('/', async (c) => {
   const teacherId = c.get('teacherId');
+  const maxClasses = Math.max(5, Number(process.env.MAX_CLASSES_PER_TEACHER) || 25);
+  await enforceClassLimit(teacherId, maxClasses);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const name = asString(body.name, 'Class name', 80);
   const section = asOptionalString(body.section, 24);

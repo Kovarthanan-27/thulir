@@ -1,7 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import type { Socket } from 'node:net';
 
 const tmpDb = path.join(os.tmpdir(), `thulir-v2-test-${Date.now()}.db`);
 process.env.DATABASE_URL = `file:${tmpDb}`;
@@ -248,5 +251,108 @@ describe('Thulir Shared Books, Question Sets & Multi-Teacher API', () => {
     const promptsJoined = generated.map((q) => `${q.recallPrompt} ${q.reflectPrompt}`).join(' ').toLowerCase();
     expect(promptsJoined).toMatch(/page 4|page 5/);
     expect(promptsJoined).toMatch(/seagull|bird|mother|fish|ledge/);
+  });
+
+  it('enforces invite code, email allowlist, and daily AI quota caps cleanly', async () => {
+    const { consumeDailyQuota } = await import('../server/lib/rateLimit');
+
+    process.env.TEACHER_ACCESS_CODE = 'THULIR-2026';
+    process.env.ALLOWED_TEACHER_EMAILS = 'dad@school.org, mentor@school.org';
+
+    try {
+      const cfg = await apiJson('/api/auth/config');
+      expect(cfg.status).toBe(200);
+      expect(cfg.data.accessCodeRequired).toBe(true);
+      expect(cfg.data.emailAllowlistEnabled).toBe(true);
+
+      // Blocked: non-allowlisted email
+      const blockedEmail = await apiJson('/api/auth/register', {
+        method: 'POST',
+        body: {
+          name: 'Stranger',
+          email: 'stranger@example.com',
+          password: 'password123',
+          accessCode: 'THULIR-2026',
+        },
+      });
+      expect(blockedEmail.status).toBe(403);
+
+      // Blocked: wrong invite code
+      const wrongCode = await apiJson('/api/auth/register', {
+        method: 'POST',
+        body: {
+          name: 'Dad',
+          email: 'dad@school.org',
+          password: 'password123',
+          accessCode: 'WRONG',
+        },
+      });
+      expect(wrongCode.status).toBe(403);
+
+      // Succeeds with both allowlisted email + correct invite code
+      const okReg = await apiJson('/api/auth/register', {
+        method: 'POST',
+        body: {
+          name: 'Dad',
+          email: 'dad@school.org',
+          password: 'password123',
+          accessCode: 'THULIR-2026',
+        },
+      });
+      expect(okReg.status).toBe(201);
+
+      // Persistent daily AI quota counter check
+      const qKey = `test:quota:${Date.now()}`;
+      expect((await consumeDailyQuota(qKey, 2)).allowed).toBe(true);
+      expect((await consumeDailyQuota(qKey, 2)).allowed).toBe(true);
+      expect((await consumeDailyQuota(qKey, 2)).allowed).toBe(false);
+    } finally {
+      delete process.env.TEACHER_ACCESS_CODE;
+      delete process.env.ALLOWED_TEACHER_EMAILS;
+    }
+  });
+
+  it('handles Vercel Node IncomingMessage/ServerResponse and __path rewrites in api/index.ts', async () => {
+    const { default: vercelHandler } = await import('../api/index');
+
+    async function invokeVercel(urlPath: string, method = 'GET', jsonBody?: unknown) {
+      const rawBody = jsonBody !== undefined ? Buffer.from(JSON.stringify(jsonBody)) : undefined;
+      const socket = new PassThrough();
+      const chunks: Buffer[] = [];
+      socket.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+
+      const req = new http.IncomingMessage(socket as unknown as Socket);
+      req.method = method;
+      req.url = urlPath;
+      req.headers = { host: 'thulir-liard.vercel.app', 'content-type': 'application/json' };
+      if (rawBody) {
+        (req as http.IncomingMessage & { body?: unknown }).body = jsonBody;
+      }
+
+      const res = new http.ServerResponse(req);
+      res.assignSocket(socket as unknown as Socket);
+
+      await new Promise<void>((resolve, reject) => {
+        res.on('finish', () => resolve());
+        Promise.resolve(vercelHandler(req, res)).catch(reject);
+      });
+
+      const wire = Buffer.concat(chunks).toString('utf8');
+      const [, bodyText = ''] = wire.split('\r\n\r\n');
+      return { statusCode: res.statusCode, wire, bodyText };
+    }
+
+    const health = await invokeVercel('/api/index?__path=health');
+    expect(health.statusCode).toBe(200);
+    expect(health.bodyText).toContain('"ok":true');
+
+    const reg = await invokeVercel('/api/index?__path=auth/register', 'POST', {
+      name: 'Vercel Teacher',
+      email: 'vercel-test@school.org',
+      password: 'password123',
+    });
+    expect(reg.statusCode).toBe(201);
+    expect(reg.wire).toContain('thulir_session=');
+    expect(reg.bodyText).toContain('vercel-test@school.org');
   });
 });

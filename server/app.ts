@@ -11,12 +11,21 @@ import sessionRoutes from './routes/sessions.js';
 
 const app = new Hono().basePath('/api');
 
-app.use('*', async (_c, next) => {
-  await ensureSchema();
+app.get('/health', (c) =>
+  c.json({
+    ok: true,
+    service: 'thulir',
+    timestamp: Date.now(),
+    dbConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+  }),
+);
+
+app.use('*', async (c, next) => {
+  if (c.req.path !== '/api/auth/config') {
+    await ensureSchema();
+  }
   await next();
 });
-
-app.get('/health', (c) => c.json({ ok: true, service: 'thulir', timestamp: Date.now() }));
 
 app.route('/auth', authRoutes);
 

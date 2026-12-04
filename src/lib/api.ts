@@ -46,15 +46,30 @@ export function setDemoMode(enabled: boolean): void {
   else localStorage.removeItem(DEMO_FLAG_KEY);
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data;
+async function req<T>(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (init?.signal) {
+    init.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  try {
+    const res = await fetch(path, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      ...init,
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Server took too long to respond. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function getDemoBundles(): Promise<ClassBundle[]> {
@@ -82,19 +97,27 @@ function uid(prefix: string): string {
 
 // --- Auth -------------------------------------------------------------------
 
+export async function getAuthConfig(): Promise<{ accessCodeRequired: boolean; emailAllowlistEnabled: boolean }> {
+  try {
+    return await req<{ accessCodeRequired: boolean; emailAllowlistEnabled: boolean }>('/api/auth/config', undefined, 3000);
+  } catch {
+    return { accessCodeRequired: false, emailAllowlistEnabled: false };
+  }
+}
+
 export async function getSessionTeacher(): Promise<{ teacher: Teacher | null; demo: boolean }> {
   if (isDemoMode()) {
     await getDemoBundles();
     return { teacher: DEMO_TEACHER, demo: true };
   }
   try {
-    const res = await req<{ teacher: Teacher | null }>('/api/auth/me');
+    const res = await req<{ teacher: Teacher | null }>('/api/auth/me', undefined, 4000);
     if (res.teacher) localStorage.setItem('thulir_last_teacher', JSON.stringify(res.teacher));
     return { teacher: res.teacher, demo: false };
   } catch {
-    if (!navigator.onLine) {
-      const cached = localStorage.getItem('thulir_last_teacher');
-      if (cached) return { teacher: JSON.parse(cached) as Teacher, demo: false };
+    const cached = localStorage.getItem('thulir_last_teacher');
+    if (!navigator.onLine && cached) {
+      return { teacher: JSON.parse(cached) as Teacher, demo: false };
     }
     return { teacher: null, demo: false };
   }
@@ -115,6 +138,7 @@ export async function registerTeacher(input: {
   schoolName: string;
   email: string;
   password: string;
+  accessCode?: string;
 }): Promise<Teacher> {
   setDemoMode(false);
   const res = await req<{ teacher: Teacher }>('/api/auth/register', {

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Sparkles, ShieldCheck, Mic, WifiOff } from 'lucide-react';
-import { loginTeacher, registerTeacher, setDemoMode } from '../lib/api';
+import { getAuthConfig, loginTeacher, registerTeacher, setDemoMode } from '../lib/api';
 import { ThulirLogo } from '../components/Logo';
 import { ErrorNote } from '../components/Ui';
 import type { Teacher } from '@shared/types';
@@ -11,8 +11,16 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
   const [schoolName, setSchoolName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [accessCode, setAccessCode] = useState('');
+  const [accessCodeRequired, setAccessCodeRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getAuthConfig()
+      .then((cfg) => setAccessCodeRequired(cfg.accessCodeRequired))
+      .catch(() => undefined);
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -21,7 +29,7 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
     try {
       const teacher =
         mode === 'up'
-          ? await registerTeacher({ name, schoolName, email, password })
+          ? await registerTeacher({ name, schoolName, email, password, accessCode })
           : await loginTeacher(email, password);
       onSuccess(teacher, false);
     } catch (err) {
@@ -66,7 +74,7 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
             <button type="button" className="demo-btn" onClick={enterDemo}>
               <Sparkles size={18} /> Try Instant Demo Classroom (No Signup)
             </button>
-            <span className="demo-sub">Pre-loaded Grade 7 Science class · 12 students · Live session & reports</span>
+            <span className="demo-sub">Pre-loaded Class 10 English · 12 students · Units 1–7 & reports</span>
           </div>
         </div>
       </section>
@@ -114,6 +122,19 @@ export default function AuthPage({ onSuccess }: { onSuccess: (teacher: Teacher, 
               autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
             />
           </label>
+
+          {mode === 'up' && accessCodeRequired && (
+            <label>
+              School Invite Code
+              <input
+                type="password"
+                value={accessCode}
+                onChange={(e) => setAccessCode(e.target.value)}
+                placeholder="Enter invite code from administrator"
+                required
+              />
+            </label>
+          )}
 
           <ErrorNote message={error} />
 

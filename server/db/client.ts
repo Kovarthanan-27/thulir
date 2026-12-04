@@ -143,6 +143,11 @@ const BOOTSTRAP_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS responses_session_idx ON responses(session_id)`,
   `CREATE INDEX IF NOT EXISTS responses_student_idx ON responses(student_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS usage_counters (
+    key TEXT PRIMARY KEY,
+    count INTEGER NOT NULL DEFAULT 0,
+    reset_at INTEGER NOT NULL
+  )`,
 ];
 
 const SAFE_MIGRATIONS = [
@@ -156,9 +161,20 @@ let schemaInitPromise: Promise<void> | null = null;
 export async function ensureSchema(): Promise<void> {
   if (!schemaInitPromise) {
     schemaInitPromise = (async () => {
-      for (const sql of BOOTSTRAP_STATEMENTS) {
-        await libsql.execute(sql);
+      // Fast 1-query check for already-initialized databases (avoids 20+ HTTP round-trips on Vercel cold starts).
+      try {
+        const fastCheck = await libsql.execute(
+          "SELECT (SELECT count(*) FROM book_pages WHERE book_id = 'preloaded-tn-10-english') AS p, (SELECT count(*) FROM book_topics WHERE book_id = 'preloaded-tn-10-english') AS t, (SELECT count(*) FROM usage_counters WHERE 0) AS u",
+        );
+        const row = fastCheck.rows[0];
+        if (Number(row?.p ?? 0) === 224 && Number(row?.t ?? 0) === 22) {
+          return;
+        }
+      } catch {
+        // Tables or new usage_counters column/table not yet present; run bootstrap below.
       }
+
+      await libsql.batch(BOOTSTRAP_STATEMENTS, 'write');
       for (const sql of SAFE_MIGRATIONS) {
         try {
           await libsql.execute(sql);

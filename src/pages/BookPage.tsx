@@ -10,7 +10,6 @@ import {
   reparseBookIndex,
   uploadAndLinkBook,
 } from '../lib/api';
-import { extractPdfBook, sha256Hex } from '../lib/pdfParser';
 import { ErrorNote, NoticeNote } from '../components/Ui';
 
 export default function BookPage({ bundle, onChanged }: { bundle: ClassBundle; onChanged: () => void }) {
@@ -48,6 +47,7 @@ export default function BookPage({ bundle, onChanged }: { bundle: ClassBundle; o
     setError(null);
     setNotice(null);
     try {
+      const { extractPdfBook, sha256Hex } = await import('../lib/pdfParser');
       const fileHash = await sha256Hex(file);
       const existing = await lookupSharedBook(fileHash);
       if (existing) {

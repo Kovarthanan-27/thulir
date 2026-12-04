@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import type { Teacher } from '@shared/types';
@@ -6,9 +6,10 @@ import { getOutboxCount, getSessionTeacher, logoutTeacher, syncPendingOutbox } f
 import { ThulirLogo } from './components/Logo';
 import { SyncStatusBadge } from './components/Ui';
 import AuthPage from './pages/AuthPage';
-import DashboardPage from './pages/DashboardPage';
-import ClassShellPage from './pages/ClassShellPage';
-import SessionPage from './pages/SessionPage';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ClassShellPage = lazy(() => import('./pages/ClassShellPage'));
+const SessionPage = lazy(() => import('./pages/SessionPage'));
 
 export default function App() {
   const [teacher, setTeacher] = useState<Teacher | null>(null);
@@ -93,15 +94,17 @@ export default function App() {
         </div>
       </header>
 
-      <Routes>
-        <Route path="/" element={<DashboardPage teacher={teacher} demo={demo} />} />
-        <Route path="/class/:classId/*" element={<ClassShellPage />} />
-        <Route
-          path="/class/:classId/session/:setId"
-          element={<SessionPage onOutboxChange={() => void refreshOutbox()} />}
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<main className="page center"><p className="muted small">Loading workspace…</p></main>}>
+        <Routes>
+          <Route path="/" element={<DashboardPage teacher={teacher} demo={demo} />} />
+          <Route path="/class/:classId/*" element={<ClassShellPage />} />
+          <Route
+            path="/class/:classId/session/:setId"
+            element={<SessionPage onOutboxChange={() => void refreshOutbox()} />}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </>
   );
 }

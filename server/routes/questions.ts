@@ -7,6 +7,7 @@ import { bookPages, books, bookTopics, classes, questions, questionSets } from '
 import { findMatchingTopicPageRange } from '../../shared/catalog.js';
 import { collectPagesExcerpt } from '../../shared/syllabus.js';
 import { generateRecallReflectQuestions } from '../lib/ai.js';
+import { enforceBurstLimit } from '../lib/rateLimit.js';
 import { asOptionalString, asString, requireOwnedSet } from '../lib/validate.js';
 
 const questionRoutes = new Hono<{ Variables: { teacherId: string } }>();
@@ -49,6 +50,7 @@ async function requireOwnedQuestion(questionId: string, teacherId: string) {
 
 questionRoutes.post('/sets/:setId/generate', async (c) => {
   const teacherId = c.get('teacherId');
+  enforceBurstLimit(`ai:gen:${teacherId}`, 30, 15 * 60_000, 'AI question generation limit reached. Wait a few minutes or write questions manually.');
   const { set, className, subject, bookId } = await requireOwnedSet(c.req.param('setId'), teacherId);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
@@ -94,6 +96,7 @@ questionRoutes.post('/sets/:setId/generate', async (c) => {
     teacherHint,
     count,
     alreadyHave: existing.map((q) => q.recallPrompt),
+    teacherId,
   });
 
   const now = Date.now();

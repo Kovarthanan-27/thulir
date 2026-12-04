@@ -8,6 +8,7 @@ import {
   type DetectedBookTopic,
 } from '../../shared/syllabus.js';
 import type { AiEvaluation, BookPage } from '../../shared/types.js';
+import { consumeDailyQuota } from './rateLimit.js';
 
 export interface GeneratedQuestionDraft {
   recallPrompt: string;
@@ -27,6 +28,7 @@ export interface GenerateQuestionsInput {
   teacherHint: string;
   count: number;
   alreadyHave: string[];
+  teacherId?: string;
 }
 
 export interface EvaluateAnswerInput {
@@ -40,6 +42,7 @@ export interface EvaluateAnswerInput {
   modelAnswer: string;
   transcript: string;
   durationSec: number | null;
+  teacherId?: string;
 }
 
 interface ProviderConfig {
@@ -69,6 +72,7 @@ async function callGeminiJson<T>(apiKey: string, model: string, system: string, 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const res = await fetch(url, {
     method: 'POST',
+    signal: AbortSignal.timeout(12_000),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
@@ -91,6 +95,7 @@ async function callGeminiJson<T>(apiKey: string, model: string, system: string, 
 async function callGroqJson<T>(apiKey: string, model: string, system: string, prompt: string): Promise<T> {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(12_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
@@ -113,9 +118,29 @@ async function callGroqJson<T>(apiKey: string, model: string, system: string, pr
   return JSON.parse(raw.replace(/^```json\s*|\s*```$/g, '')) as T;
 }
 
-async function runStructuredPrompt<T>(system: string, prompt: string): Promise<{ data: T; source: 'gemini' | 'groq' } | null> {
+async function runStructuredPrompt<T>(
+  system: string,
+  prompt: string,
+  teacherId?: string,
+): Promise<{ data: T; source: 'gemini' | 'groq' } | null> {
   const cfg = detectProvider();
   if (cfg.provider === 'heuristic' || !cfg.apiKey || !cfg.model) return null;
+
+  const dailyTeacherLimit = Math.max(10, Number(process.env.DAILY_AI_LIMIT) || 120);
+  const dailyGlobalLimit = Math.max(50, Number(process.env.DAILY_GLOBAL_AI_LIMIT) || 500);
+  const globalCheck = await consumeDailyQuota('ai:global', dailyGlobalLimit);
+  if (!globalCheck.allowed) {
+    console.warn('Global daily AI quota reached, using free deterministic fallback.');
+    return null;
+  }
+  if (teacherId) {
+    const userCheck = await consumeDailyQuota(`ai:teacher:${teacherId}`, dailyTeacherLimit);
+    if (!userCheck.allowed) {
+      console.warn(`Daily AI quota reached for teacher ${teacherId}, using free deterministic fallback.`);
+      return null;
+    }
+  }
+
   try {
     if (cfg.provider === 'gemini') {
       const data = await callGeminiJson<T>(cfg.apiKey, cfg.model, system, prompt);
@@ -236,7 +261,7 @@ ${input.alreadyHave.slice(0, 15).map((q) => `- ${q}`).join('\n') || '(none)'}
 
 Generate ${count} page-specific, non-generic Recall + Reflect questions strictly from the textbook pages above.`;
 
-  const aiResult = await runStructuredPrompt<{ questions?: GeneratedQuestionDraft[] }>(system, prompt);
+  const aiResult = await runStructuredPrompt<{ questions?: GeneratedQuestionDraft[] }>(system, prompt, input.teacherId);
   if (aiResult?.data?.questions?.length) {
     const clean = aiResult.data.questions
       .filter((q) => q.recallPrompt?.trim() && q.reflectPrompt?.trim())
@@ -316,7 +341,7 @@ ${input.transcript.slice(0, 2500)}
     toneAnalysis?: string;
     englishExcellence?: string;
     tip?: string;
-  }>(system, prompt);
+  }>(system, prompt, input.teacherId);
 
   if (aiResult?.data && typeof aiResult.data.knowledge === 'number' && typeof aiResult.data.communication === 'number') {
     return {

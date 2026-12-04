@@ -9,6 +9,7 @@ import { clampScore, computeSpeechMetrics } from '../../shared/scoring.js';
 import { collectPagesExcerpt } from '../../shared/syllabus.js';
 import type { ConfidenceLevel } from '../../shared/types.js';
 import { evaluateSpokenResponse } from '../lib/ai.js';
+import { enforceBurstLimit } from '../lib/rateLimit.js';
 import { requireOwnedClass } from '../lib/validate.js';
 
 const sessionRoutes = new Hono<{ Variables: { teacherId: string } }>();
@@ -144,6 +145,7 @@ sessionRoutes.patch('/sessions/:sessionId/finish', async (c) => {
 
 sessionRoutes.post('/ai/evaluate', async (c) => {
   const teacherId = c.get('teacherId');
+  enforceBurstLimit(`ai:eval:${teacherId}`, 60, 15 * 60_000, 'Too many evaluation requests. Pause briefly before continuing.');
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const classId = typeof body.classId === 'string' ? body.classId : '';
   const setId = typeof body.setId === 'string' ? body.setId : '';
@@ -180,6 +182,7 @@ sessionRoutes.post('/ai/evaluate', async (c) => {
     modelAnswer: typeof body.modelAnswer === 'string' ? body.modelAnswer : '',
     transcript: typeof body.transcript === 'string' ? body.transcript : '',
     durationSec: typeof body.durationSec === 'number' ? body.durationSec : null,
+    teacherId,
   });
 
   return c.json(evaluation);

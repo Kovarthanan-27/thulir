@@ -171,3 +171,9 @@ export const responses = sqliteTable(
     index('responses_student_idx').on(t.studentId, t.createdAt),
   ],
 );
+
+export const usageCounters = sqliteTable('usage_counters', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull().default(0),
+  resetAt: integer('reset_at').notNull(),
+});

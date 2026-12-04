@@ -12,6 +12,12 @@ import {
   signSessionToken,
   verifyPassword,
 } from '../lib/auth.js';
+import {
+  assertAuthorizedTeacherAccess,
+  enforceBurstLimit,
+  getAuthAccessPolicy,
+  getClientIp,
+} from '../lib/rateLimit.js';
 import { asOptionalString, asString } from '../lib/validate.js';
 
 const authRoutes = new Hono();
@@ -26,12 +32,27 @@ function publicTeacher(t: typeof teachers.$inferSelect) {
   };
 }
 
+authRoutes.get('/config', (c) => {
+  const policy = getAuthAccessPolicy();
+  return c.json({
+    accessCodeRequired: policy.accessCodeRequired,
+    emailAllowlistEnabled: policy.emailAllowlistEnabled,
+  });
+});
+
 authRoutes.post('/register', async (c) => {
+  enforceBurstLimit(
+    `auth:reg:${getClientIp(c)}`,
+    15,
+    15 * 60_000,
+    'Too many sign-up attempts from this network. Please try again in a few minutes.',
+  );
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const email = asString(body.email, 'Email', 160).toLowerCase();
   const password = asString(body.password, 'Password', 120);
   const name = asString(body.name, 'Full name', 120);
   const schoolName = asOptionalString(body.schoolName, 160);
+  const accessCode = asOptionalString(body.accessCode, 80);
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HTTPException(400, { message: 'Enter a valid email address.' });
@@ -39,6 +60,7 @@ authRoutes.post('/register', async (c) => {
   if (password.length < 6) {
     throw new HTTPException(400, { message: 'Password must be at least 6 characters.' });
   }
+  assertAuthorizedTeacherAccess(email, accessCode, 'register');
 
   const [existing] = await db.select().from(teachers).where(eq(teachers.email, email)).limit(1);
   if (existing) {
@@ -61,9 +83,16 @@ authRoutes.post('/register', async (c) => {
 });
 
 authRoutes.post('/login', async (c) => {
+  enforceBurstLimit(
+    `auth:login:${getClientIp(c)}`,
+    25,
+    15 * 60_000,
+    'Too many login attempts. Please wait a few minutes and try again.',
+  );
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const email = asString(body.email, 'Email', 160).toLowerCase();
   const password = asString(body.password, 'Password', 120);
+  assertAuthorizedTeacherAccess(email, '', 'login');
 
   const [teacher] = await db.select().from(teachers).where(eq(teachers.email, email)).limit(1);
   if (!teacher || !(await verifyPassword(password, teacher.passwordHash))) {
